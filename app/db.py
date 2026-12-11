@@ -11,7 +11,26 @@ _dsn = os.environ["DATABASE_URL"]
 # render gives postg:// ; psycopg wants postgresql://
 _dsn = re.sub(r"^postgres://", "postgresql://", _dsn)
 
-pool = ConnectionPool(_dsn, min_size=1, max_size=10, open=False, kwargs={"row_factory": dict_row})
+# Fail fast instead of hanging when the external DB stalls: bounded wait for a
+# pooled connection, connect timeout, TCP keepalives and user timeout to drop
+# dead sockets, and a health check on checkout.
+pool = ConnectionPool(
+    _dsn,
+    min_size=1,
+    max_size=10,
+    open=False,
+    timeout=10,
+    check=ConnectionPool.check_connection,
+    kwargs={
+        "row_factory": dict_row,
+        "connect_timeout": 5,
+        "keepalives": 1,
+        "keepalives_idle": 30,
+        "keepalives_interval": 10,
+        "keepalives_count": 3,
+        "tcp_user_timeout": 30000,
+    },
+)
 
 
 def canon_phone(phone: str) -> str:

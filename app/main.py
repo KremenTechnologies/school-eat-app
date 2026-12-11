@@ -34,8 +34,8 @@ app.include_router(router)
 
 @app.api_route("/health", methods=["GET", "HEAD"])
 def health():
-    with pool.connection() as conn:
-        conn.execute("select 1")
+    # Liveness only: Render restarts the instance when this times out (5 s),
+    # and a restart does not help when the external DB is down or slow.
     return {"status": "ok"}
 
 
