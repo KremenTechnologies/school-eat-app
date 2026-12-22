@@ -1,10 +1,18 @@
-"""Smoke test for the REST API. Needs a throwaway Postgres in DATABASE_URL.
+"""Smoke test for the REST API. Needs an isolated, disposable Postgres in TEST_DATABASE_URL.
 
-    DATABASE_URL=postgresql://localhost/school_eat_test SMS_DEBUG=1 uv run pytest
+    TEST_DATABASE_URL=postgresql://localhost/school_eat_test make test
 """
 import os
 
 import pytest
+
+# Fail closed before importing the app or changing any runtime settings.
+_test_db = os.environ.get("TEST_DATABASE_URL", "").strip()
+if not _test_db:
+    pytest.skip("set TEST_DATABASE_URL to a disposable Postgres", allow_module_level=True)
+if _test_db == os.environ.get("DATABASE_URL", "").strip():
+    raise pytest.UsageError("TEST_DATABASE_URL must not match DATABASE_URL")
+os.environ["DATABASE_URL"] = _test_db  # the fixture drops and recreates tables
 
 os.environ.setdefault("SESSION_SECRET", "test")
 os.environ.setdefault("SMS_DEBUG", "1")
@@ -13,11 +21,6 @@ os.environ["DEV1_PHONE"] = "+380670000001"
 os.environ["DEV1_NAME"] = "Тест Розробник"
 os.environ.pop("DEV2_PHONE", None)
 os.environ.pop("DEV2_NAME", None)
-
-_test_db = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL")
-if not _test_db:
-    pytest.skip("set TEST_DATABASE_URL (or DATABASE_URL) to a throwaway Postgres", allow_module_level=True)
-os.environ["DATABASE_URL"] = _test_db  # the fixture drops & recreates every table here
 
 from fastapi.testclient import TestClient  # noqa: E402
 
